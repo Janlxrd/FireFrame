@@ -67,15 +67,7 @@ public class Glyphs {
             for (int i = 0; i < out.length; i++) out[i] = ramp(darkBackground ? lum[i] - t : t - lum[i]) * alpha[i];
             // The icon's own border and rounded corners aren't part of the mark: drop the outer
             // margin and anything within a few pixels of transparency.
-            boolean[] near = new boolean[N * N];
-            for (int i = 0; i < out.length; i++) {
-                if (alpha[i] >= 0.9f) continue;
-                int x0 = i % N, y0 = i / N;
-                for (int dy = -4; dy <= 4; dy++) for (int dx = -4; dx <= 4; dx++) {
-                    int x = x0 + dx, y = y0 + dy;
-                    if (x >= 0 && y >= 0 && x < N && y < N) near[y * N + x] = true;
-                }
-            }
+            boolean[] near = nearTransparent(alpha);
             for (int i = 0; i < out.length; i++) {
                 int x = i % N, y = i / N;
                 if (near[i] || x < 12 || y < 12 || x >= N - 12 || y >= N - 12) out[i] = 0;
@@ -91,8 +83,10 @@ public class Glyphs {
             boolean split = dark > 0 && light > 0 && Math.abs(lightSum / light - darkSum / dark) > 60;
             boolean markIsDark = dark < light;
             int mark = 0;
+            // The mark sits inside the shape, so nothing near the shape's edge belongs to it.
+            boolean[] near = split ? nearTransparent(alpha) : null;
             if (split) for (int i = 0; i < out.length; i++) {
-                out[i] = ramp(markIsDark ? t - lum[i] : lum[i] - t) * alpha[i];
+                out[i] = near[i] ? 0 : ramp(markIsDark ? t - lum[i] : lum[i] - t) * alpha[i];
                 if (out[i] > 0.5f) mark++;
             }
             if (!split || mark < opaque * 0.04f || mark > opaque * 0.45f) {
@@ -133,6 +127,19 @@ public class Glyphs {
         Bitmap cut = Bitmap.createBitmap(all, minX, minY, maxX - minX + 1, maxY - minY + 1);
         if (cut != all) all.recycle();
         return cut;
+    }
+
+    static boolean[] nearTransparent(float[] alpha) {
+        boolean[] near = new boolean[N * N];
+        for (int i = 0; i < alpha.length; i++) {
+            if (alpha[i] >= 0.9f) continue;
+            int x0 = i % N, y0 = i / N;
+            for (int dy = -4; dy <= 4; dy++) for (int dx = -4; dx <= 4; dx++) {
+                int x = x0 + dx, y = y0 + dy;
+                if (x >= 0 && y >= 0 && x < N && y < N) near[y * N + x] = true;
+            }
+        }
+        return near;
     }
 
     // Soft edge across about 24 levels of brightness around the threshold.
