@@ -98,6 +98,22 @@ public class Glyphs {
             px[i] = ((int) (out[i] * 255) << 24) | 0xFFFFFF;
         }
         if (maxX < 0) return null;
+        // A logo with its name in small type underneath: keep the logo, the text is unreadable this small.
+        int gapStart = -1, gapEnd = -1;
+        for (int y = minY; y <= maxY; y++) {
+            boolean empty = true;
+            for (int x = minX; x <= maxX && empty; x++) if (out[y * N + x] > 0.2f) empty = false;
+            if (empty && gapStart < 0) gapStart = y;
+            if (!empty && gapStart >= 0 && gapEnd < 0) gapEnd = y;
+        }
+        if (gapStart > 0 && gapEnd > 0 && maxY - gapEnd + 1 < (gapStart - minY) * 0.35f) {
+            maxY = gapStart - 1;
+            minX = N;
+            maxX = -1;
+            for (int y = minY; y <= maxY; y++) for (int x = 0; x < N; x++) {
+                if (out[y * N + x] > 0.2f) { if (x < minX) minX = x; if (x > maxX) maxX = x; }
+            }
+        }
         Bitmap all = Bitmap.createBitmap(px, N, N, Bitmap.Config.ARGB_8888);
         Bitmap cut = Bitmap.createBitmap(all, minX, minY, maxX - minX + 1, maxY - minY + 1);
         if (cut != all) all.recycle();
@@ -106,7 +122,7 @@ public class Glyphs {
 
     // Soft edge across about 24 levels of brightness around the threshold.
     static float ramp(float v) {
-        return Math.max(0, Math.min(1, v / 24f + 0.5f));
+        return Math.max(0, Math.min(1, v / 14f + 0.5f));
     }
 
     static int otsu(int[] hist, int total) {

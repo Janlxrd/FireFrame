@@ -553,7 +553,7 @@ public class HomeScreen extends FrameLayout {
         int size = 64;
         if (logo != null) {
             icon.setImageBitmap(logo(logo));
-            size = 84;
+            size = 72;
         } else {
             Bitmap g = null;
             try { g = Glyphs.of(p, pm.getApplicationIcon(p)); } catch (Exception ignored) {}
