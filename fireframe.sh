@@ -6,6 +6,7 @@
 #   ./fireframe.sh debloat   <tv-ip> --also alexa,primevideo   also these groups from debloat.txt (or --all)
 #   ./fireframe.sh wallpaper <tv-ip> photo.jpg   use your own photo
 #   ./fireframe.sh dock      <tv-ip> pkg1,pkg2   set the dock's apps, in that order (package names)
+#   ./fireframe.sh location  <tv-ip> lat,lon[,name]  where the weather is for ("auto": from the TV's IP)
 #   ./fireframe.sh undo      <tv-ip> [--uninstall] turn everything back on (and remove FireFrame)
 #   ./fireframe.sh memory    <tv-ip>             free memory right now
 #
@@ -14,11 +15,12 @@ set -e
 cd "$(dirname "$0")"
 
 CMD=$1; IP=$2
-[ -n "$CMD" ] && [ -n "$IP" ] || { sed -n '3,9p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+[ -n "$CMD" ] && [ -n "$IP" ] || { sed -n '3,10p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
 case "$IP" in *:*|emulator-*) ;; *) IP=$IP:5555 ;; esac
 
 PKG=com.fireframe.home
 SVC=$PKG/$PKG.HomeService
+NLS=$PKG/$PKG.NowPlaying
 LOG=disabled.txt # what debloat turned off, so undo can turn it back on (also kept on the TV)
 TVLOG=/data/local/tmp/fireframe-disabled.txt
 
@@ -68,12 +70,30 @@ home_off() {
   else tv settings delete secure enabled_accessibility_services >/dev/null; fi
 }
 
+# The notification listener only lets FireFrame see what's playing; it reads no notifications.
+playing_on() {
+  cur=$(tv settings get secure enabled_notification_listeners)
+  case "$cur" in
+    *"$NLS"*) ;;
+    ""|null) tv settings put secure enabled_notification_listeners "$NLS" ;;
+    *) tv settings put secure enabled_notification_listeners "$cur:$NLS" ;;
+  esac
+}
+
+playing_off() {
+  cur=$(tv settings get secure enabled_notification_listeners)
+  rest=$(echo "$cur" | tr ':' '\n' | grep -v -x "$NLS" | grep -v -x null | paste -sd: - || true)
+  if [ -n "$rest" ]; then tv settings put secure enabled_notification_listeners "$rest"
+  else tv settings delete secure enabled_notification_listeners >/dev/null; fi
+}
+
 case "$CMD" in
 install)
   connect
   [ -f out/fireframe.apk ] || ./build.sh
   "$ADB" -s "$IP" install -r out/fireframe.apk
   home_on
+  playing_on
   if [ "$(tv getprop ro.build.version.sdk)" -ge 26 ]; then
     tv appops set $PKG REQUEST_INSTALL_PACKAGES allow # so "Update" in FireFrame's settings can install updates
   else
@@ -128,6 +148,12 @@ dock)
   tv am start -W -n $PKG/.MainActivity --es dock "$3" >/dev/null 2>&1
   echo "Dock set. Apps that aren't installed were skipped."
   ;;
+location)
+  [ -n "$3" ] || { echo "usage: ./fireframe.sh location <tv-ip> lat,lon[,name] | auto" >&2; exit 1; }
+  connect
+  tv am start -W -n $PKG/.MainActivity --es location "$3" >/dev/null 2>&1
+  echo "Weather location set. It updates within a minute."
+  ;;
 wallpaper)
   [ -f "$3" ] || { echo "usage: ./fireframe.sh wallpaper <tv-ip> photo.jpg" >&2; exit 1; }
   connect
@@ -160,6 +186,7 @@ undo)
   fi
   for k in window_animation_scale transition_animation_scale animator_duration_scale; do tv settings put global $k 1; done
   home_off
+  playing_off
   if [ "$(tv getprop ro.build.version.sdk)" -lt 26 ]; then
     tv pm revoke $PKG android.permission.READ_LOGS >/dev/null 2>&1
     tv am force-stop $PKG >/dev/null 2>&1
@@ -170,5 +197,5 @@ undo)
 
 memory) connect; memory ;;
 
-*) sed -n '3,9p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+*) sed -n '3,10p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

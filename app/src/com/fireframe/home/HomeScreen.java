@@ -125,7 +125,21 @@ public class HomeScreen extends FrameLayout {
     ImageView wallView;
     GlassView glass;
     LinearLayout dockRow;
-    TextView caption, clock, date;
+    TextView caption, clock, date, weather, playing;
+
+    // "Now playing": the media session of whatever app is playing, if FireFrame's notification
+    // listener is enabled (fireframe.sh install). Without it this stays hidden.
+    android.media.session.MediaSessionManager sessions;
+    android.media.session.MediaController playingController;
+    final android.media.session.MediaController.Callback playingChanged = new android.media.session.MediaController.Callback() {
+        @Override public void onMetadataChanged(android.media.MediaMetadata m) { showPlaying(); }
+        @Override public void onPlaybackStateChanged(android.media.session.PlaybackState s) { showPlaying(); }
+        @Override public void onSessionDestroyed() { watchSessions(null); }
+    };
+    final android.media.session.MediaSessionManager.OnActiveSessionsChangedListener sessionsChanged =
+            new android.media.session.MediaSessionManager.OnActiveSessionsChangedListener() {
+        @Override public void onActiveSessionsChanged(List<android.media.session.MediaController> list) { watchSessions(list); }
+    };
 
     // TextClock stops ticking in an overlay window, so the time is kept here: updated on the minute.
     final Runnable tick = new Runnable() {
@@ -135,6 +149,10 @@ public class HomeScreen extends FrameLayout {
                     android.text.format.DateFormat.is24HourFormat(ctx) ? "H:mm" : "h:mm", now));
             date.setText(android.text.format.DateFormat.format(android.text.format.DateFormat.getBestDateTimePattern(
                     java.util.Locale.getDefault(), "EEEEdMMMM"), now));
+            String w = Weather.line(ctx);
+            weather.setText(w);
+            weather.setVisibility(w.isEmpty() ? GONE : VISIBLE);
+            Weather.refresh(ctx, this);
             removeCallbacks(this);
             postDelayed(this, 60000 - System.currentTimeMillis() % 60000);
         }
@@ -202,6 +220,22 @@ public class HomeScreen extends FrameLayout {
         date.setShadowLayer(px(12), 0, px(1), 0x60000000);
         base.addView(date, at(142, 190, -2, -2));
 
+        weather = new TextView(ctx);
+        style(weather, 24, medium);
+        weather.setAlpha(0.75f);
+        weather.setShadowLayer(px(10), 0, px(1), 0x60000000);
+        base.addView(weather, at(142, 240, -2, -2));
+
+        playing = new TextView(ctx);
+        style(playing, 24, medium);
+        playing.setAlpha(0.75f);
+        playing.setShadowLayer(px(10), 0, px(1), 0x60000000);
+        playing.setSingleLine(true);
+        playing.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        playing.setMaxWidth(px(1100));
+        playing.setVisibility(GONE);
+        base.addView(playing, at(142, 282, -2, -2));
+
         // Top right: wallpaper, all apps, settings.
         View first = addIcon("image", 1920 - 140 - 76 * 3 - 24 * 2, new View.OnClickListener() {
             @Override public void onClick(View v) { nextWallpaper(); }
@@ -256,6 +290,58 @@ public class HomeScreen extends FrameLayout {
         time.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         ctx.registerReceiver(timeChanged, time);
         tick.run();
+        try {
+            sessions = (android.media.session.MediaSessionManager) ctx.getSystemService(Context.MEDIA_SESSION_SERVICE);
+            android.content.ComponentName listener = new android.content.ComponentName(ctx, NowPlaying.class);
+            sessions.addOnActiveSessionsChangedListener(sessionsChanged, listener);
+            watchSessions(sessions.getActiveSessions(listener));
+        } catch (Exception e) {
+            sessions = null; // the notification listener isn't enabled
+        }
+    }
+
+    // Follows the session that's playing, else the first one.
+    void watchSessions(List<android.media.session.MediaController> list) {
+        if (list == null && sessions != null) {
+            try {
+                list = sessions.getActiveSessions(new android.content.ComponentName(ctx, NowPlaying.class));
+            } catch (Exception e) {
+                list = null;
+            }
+        }
+        android.media.session.MediaController pick = null;
+        if (list != null) for (android.media.session.MediaController m : list) {
+            android.media.session.PlaybackState st = m.getPlaybackState();
+            if (pick == null || (st != null && st.getState() == android.media.session.PlaybackState.STATE_PLAYING)) pick = m;
+        }
+        if (playingController != null) playingController.unregisterCallback(playingChanged);
+        playingController = pick;
+        if (pick != null) pick.registerCallback(playingChanged, new android.os.Handler(android.os.Looper.getMainLooper()));
+        showPlaying();
+    }
+
+    void showPlaying() {
+        String text = null;
+        android.media.session.MediaController m = playingController;
+        android.media.session.PlaybackState st = m == null ? null : m.getPlaybackState();
+        if (st != null && st.getState() == android.media.session.PlaybackState.STATE_PLAYING && m.getMetadata() != null) {
+            android.media.MediaMetadata md = m.getMetadata();
+            String title = md.getString(android.media.MediaMetadata.METADATA_KEY_TITLE);
+            String artist = md.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST);
+            if (artist == null) artist = md.getString(android.media.MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);
+            if (title != null && !title.isEmpty()) {
+                CharSequence app;
+                try {
+                    app = pm.getApplicationLabel(pm.getApplicationInfo(m.getPackageName(), 0));
+                } catch (Exception e) {
+                    app = null;
+                }
+                text = "\u266A  " + title + (artist == null || artist.isEmpty() ? "" : "  \u2013  " + artist)
+                        + (app == null ? "" : "   \u00B7  " + app);
+            }
+        }
+        playing.setText(text);
+        playing.setVisibility(text == null ? GONE : VISIBLE);
     }
 
     @Override
@@ -263,6 +349,9 @@ public class HomeScreen extends FrameLayout {
         ctx.unregisterReceiver(packagesChanged);
         ctx.unregisterReceiver(timeChanged);
         removeCallbacks(tick);
+        if (sessions != null) sessions.removeOnActiveSessionsChangedListener(sessionsChanged);
+        if (playingController != null) playingController.unregisterCallback(playingChanged);
+        playingController = null;
         super.onDetachedFromWindow();
     }
 
@@ -271,6 +360,12 @@ public class HomeScreen extends FrameLayout {
     void applyExtras(Intent intent) {
         String w = intent == null ? null : intent.getStringExtra("wallpaper");
         String from = intent == null ? null : intent.getStringExtra("from");
+        // "./fireframe.sh location <tv-ip> lat,lon[,name]" (or "auto") sets where the weather is for.
+        String loc = intent == null ? null : intent.getStringExtra("location");
+        if (loc != null) {
+            Weather.setLocation(ctx, loc);
+            tick.run();
+        }
         // "./fireframe.sh dock <tv-ip> pkg1,pkg2,..." sets the dock in one go, in that order.
         String d = intent == null ? null : intent.getStringExtra("dock");
         if (d != null) {
