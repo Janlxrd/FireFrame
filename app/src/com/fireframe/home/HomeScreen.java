@@ -294,7 +294,9 @@ public class HomeScreen extends FrameLayout {
         base.addView(caption, clp);
 
         // The dock: a frosted glass bar, its apps scrolling sideways inside it.
-        glass = new GlassView(ctx, 46, 0x2E000000);
+        // Corners concentric with the app tiles inside (tile radius 30 + 31 inset), as Apple does.
+        glass = new GlassView(ctx, 61, 0x2E000000);
+        glass.setClipChildren(false); // the focused app's name hangs just below the glass
         HorizontalScrollView scroller = new HorizontalScrollView(ctx);
         scroller.setHorizontalScrollBarEnabled(false);
         scroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -504,7 +506,7 @@ public class HomeScreen extends FrameLayout {
         dockVersion++;
     }
 
-    static final int DOCK_TILE = 210;
+    static final int DOCK_TILE = 156; // a 124 tile plus 16 around it: even gaps, ends match the gaps
 
     void buildDock() {
         appsChanged = false;
@@ -514,7 +516,7 @@ public class HomeScreen extends FrameLayout {
         int keep = focused != null && focused.getParent() == dockRow ? dockRow.indexOfChild(focused) : 0;
         dock = dockApps(apps);
         dockRow.removeAllViews();
-        for (String p : dock) dockRow.addView(tile(p, apps.get(p), DOCK_TILE, 200, true), new LinearLayout.LayoutParams(px(DOCK_TILE), px(200)));
+        for (String p : dock) dockRow.addView(tile(p, apps.get(p), DOCK_TILE, DOCK_TILE, true), new LinearLayout.LayoutParams(px(DOCK_TILE), px(DOCK_TILE)));
         if (dock.isEmpty()) {
             View add = textTile("Add apps", 288, 200);
             add.setOnClickListener(this::openDrawer);
@@ -522,7 +524,8 @@ public class HomeScreen extends FrameLayout {
         }
         // The glass hugs the apps, centred, like a Mac's dock; with lots of apps it fills the width and scrolls.
         int w = Math.min(1720, (dock.isEmpty() ? 288 : dock.size() * DOCK_TILE) + 30);
-        glass.setLayoutParams(at((1920 - w) / 2, 690, w, 230));
+        int h = dock.isEmpty() ? 230 : DOCK_TILE + 30;
+        glass.setLayoutParams(at((1920 - w) / 2, 880 - h, w, h));
         if (layers.isEmpty()) dockRow.getChildAt(Math.min(keep, dockRow.getChildCount() - 1)).requestFocus();
     }
 
@@ -591,11 +594,20 @@ public class HomeScreen extends FrameLayout {
         name.setEllipsize(TextUtils.TruncateAt.END);
         name.setText(label);
         name.setGravity(Gravity.CENTER);
-        name.setMaxWidth(px(w - 36));
-        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-2, -2);
-        nlp.topMargin = px(14);
-        col.addView(name, nlp);
-        t.addView(col, new FrameLayout.LayoutParams(-1, -1));
+        if (inDock) {
+            // Below the glass rather than inside it, so the glass fits the tiles exactly.
+            t.setClipChildren(false);
+            t.addView(col, new FrameLayout.LayoutParams(-1, -1));
+            FrameLayout.LayoutParams under = new FrameLayout.LayoutParams(px(360), -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            name.setTranslationY(px(70));
+            t.addView(name, under);
+        } else {
+            name.setMaxWidth(px(w - 36));
+            LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-2, -2);
+            nlp.topMargin = px(14);
+            col.addView(name, nlp);
+            t.addView(col, new FrameLayout.LayoutParams(-1, -1));
+        }
 
         t.setOnClickListener(v -> launch(p, label));
         t.setOnLongClickListener(v -> { appMenu(v, p, inDock); return true; });
