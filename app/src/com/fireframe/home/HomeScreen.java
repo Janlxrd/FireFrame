@@ -85,6 +85,8 @@ public class HomeScreen extends FrameLayout {
             {"com.amazon.firebat", "primevideo"}, {"com.amazon.amazonvideo.livingroom", "primevideo"},
             {"com.amazon.firetv.youtube", "youtube"}, {"com.google.android.youtube.tv", "youtube"},
             {"com.amazon.firetv.youtube.tv", "youtube"}, {"com.google.android.youtube.tvunplugged", "youtube"},
+            {"io.gh.reisxd.tizentube.cobalt", "youtube"}, {"io.gh.reisxd.tizentube", "youtube"},
+            {"com.liskovsoft.smarttubetv", "youtube"}, {"com.liskovsoft.smarttubetv.beta", "youtube"},
             {"com.crunchyroll.crunchyroid", "crunchyroll"},
             {"com.wbd.stream", "max"}, {"com.hbo.hbonow", "hbo"},
             {"com.apple.atve.amazon.appletv", "appletv"}, {"com.apple.atve.androidtv.appletv", "appletv"},
