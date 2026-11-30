@@ -125,13 +125,16 @@ public class HomeScreen extends FrameLayout {
     ImageView wallView;
     GlassView glass;
     LinearLayout dockRow;
-    TextView caption, clock;
+    TextView caption, clock, date;
 
     // TextClock stops ticking in an overlay window, so the time is kept here: updated on the minute.
     final Runnable tick = new Runnable() {
         @Override public void run() {
+            java.util.Date now = new java.util.Date();
             clock.setText(android.text.format.DateFormat.format(
-                    android.text.format.DateFormat.is24HourFormat(ctx) ? "H:mm" : "h:mm", new java.util.Date()));
+                    android.text.format.DateFormat.is24HourFormat(ctx) ? "H:mm" : "h:mm", now));
+            date.setText(android.text.format.DateFormat.format(android.text.format.DateFormat.getBestDateTimePattern(
+                    java.util.Locale.getDefault(), "EEEEdMMMM"), now));
             removeCallbacks(this);
             postDelayed(this, 60000 - System.currentTimeMillis() % 60000);
         }
@@ -189,9 +192,15 @@ public class HomeScreen extends FrameLayout {
         root.addView(base, new FrameLayout.LayoutParams(-1, -1));
 
         clock = new TextView(ctx);
-        style(clock, 66, medium);
-        clock.setShadowLayer(px(16), 0, px(2), 0x40000000);
-        base.addView(clock, at(140, 60, -2, -2));
+        style(clock, 120, medium);
+        clock.setShadowLayer(px(20), 0, px(2), 0x50000000);
+        base.addView(clock, at(136, 48, -2, -2));
+
+        date = new TextView(ctx);
+        style(date, 30, medium);
+        date.setAlpha(0.85f);
+        date.setShadowLayer(px(12), 0, px(1), 0x60000000);
+        base.addView(date, at(142, 190, -2, -2));
 
         // Top right: wallpaper, all apps, settings.
         View first = addIcon("image", 1920 - 140 - 76 * 3 - 24 * 2, new View.OnClickListener() {
