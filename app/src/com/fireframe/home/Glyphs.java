@@ -18,6 +18,7 @@ public class Glyphs {
         Bitmap b = cache.get(key);
         if (b == null && icon != null) {
             try {
+                dumpName = key;
                 b = make(icon);
             } catch (Exception e) {
                 b = null;
@@ -27,11 +28,22 @@ public class Glyphs {
         return b;
     }
 
+    static java.io.File dumpDir; // DEBUG: set to write each icon and its glyph as PNGs
+    static String dumpName;
+
+    static void dump(Bitmap b, String suffix) {
+        if (dumpDir == null || b == null) return;
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(dumpDir, dumpName + suffix + ".png"))) {
+            b.compress(Bitmap.CompressFormat.PNG, 100, o);
+        } catch (Exception ignored) {}
+    }
+
     static Bitmap make(Drawable icon) {
         Bitmap src = Bitmap.createBitmap(N, N, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(src);
         icon.setBounds(0, 0, N, N);
         icon.draw(c);
+        dump(src, ".src");
         int[] px = new int[N * N];
         src.getPixels(px, 0, N, 0, 0, N, N);
         src.recycle();
@@ -122,6 +134,7 @@ public class Glyphs {
         Bitmap all = Bitmap.createBitmap(px, N, N, Bitmap.Config.ARGB_8888);
         Bitmap cut = Bitmap.createBitmap(all, minX, minY, maxX - minX + 1, maxY - minY + 1);
         if (cut != all) all.recycle();
+        dump(cut, ".glyph");
         return cut;
     }
 

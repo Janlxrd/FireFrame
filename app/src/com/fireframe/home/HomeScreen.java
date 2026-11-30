@@ -387,6 +387,11 @@ public class HomeScreen extends FrameLayout {
         String w = intent == null ? null : intent.getStringExtra("wallpaper");
         String from = intent == null ? null : intent.getStringExtra("from");
         // "./fireframe.sh location <tv-ip> lat,lon[,name]" (or "auto") sets where the weather is for.
+        if (intent != null && intent.hasExtra("dumpglyphs")) {
+            Glyphs.dumpDir = ctx.getExternalFilesDir(null);
+            Glyphs.cache.clear();
+            buildDock();
+        }
         String loc = intent == null ? null : intent.getStringExtra("location");
         if (loc != null) {
             Weather.setLocation(ctx, loc);
