@@ -24,7 +24,7 @@ The stock Fire TV home screen above was captured on the stick FireFrame was buil
 - **A home screen that's just your apps.** A photo, a clock and a frosted glass dock with white app logos. The focused app lifts a little, like on Apple TV.
 - **The Home button opens FireFrame,** not Amazon's screen. It also opens after a restart.
 - **An app drawer** with everything installed. Hold OK on any app to put it on the dock, move it or take it off.
-- **Wallpapers.** Five public domain NASA photos of Earth at night, or your own photo.
+- **Wallpapers.** Four dark gradient wallpapers, five public domain NASA photos of Earth at night, or your own photo.
 - **A debloat script** that turns off Amazon's ads, screen tracking, telemetry, shopping, Alexa and Prime Video if you want. Every change is undoable.
 - **Updates itself** from this repo's releases. One OK on the remote, no computer needed.
 - **Small and fast.** A 2 MB app in plain Java with no libraries, made for a stick with 1 GB of RAM.

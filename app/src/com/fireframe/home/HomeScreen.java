@@ -16,9 +16,11 @@ import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
+import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Outline;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -104,6 +106,10 @@ public class HomeScreen extends FrameLayout {
 
     // Bundled wallpapers (assets/wallpapers) and the credit shown when one is picked.
     static final String[][] WALLPAPERS = {
+        {"midnight", "Midnight"},
+        {"ember", "Ember"},
+        {"lagoon", "Lagoon"},
+        {"graphite", "Graphite"},
         {"aurora", "Aurora over Antarctica  ·  ISS Expedition 40, NASA"},
         {"citylights", "City lights under an aurora  ·  ISS Expedition 58, NASA"},
         {"earthrise", "Earthrise  ·  Apollo 17, NASA"},
@@ -207,6 +213,18 @@ public class HomeScreen extends FrameLayout {
         View scrim = new View(ctx);
         scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0x80000000, 0x40000000, 0}));
         root.addView(scrim, new FrameLayout.LayoutParams(-1, px(480)));
+        // A soft shadow in the top left, so the clock reads on any photo, and one under the dock.
+        GradientDrawable corner = new GradientDrawable();
+        corner.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        corner.setColors(new int[] {0xB3000000, 0x73000000, 0x26000000, 0});
+        corner.setGradientCenter(0.08f, 0.1f);
+        corner.setGradientRadius(px(1150));
+        View cornerView = new View(ctx);
+        cornerView.setBackground(corner);
+        root.addView(cornerView, new FrameLayout.LayoutParams(-1, -1));
+        View floor = new View(ctx);
+        floor.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[] {0x66000000, 0x1A000000, 0}));
+        root.addView(floor, new FrameLayout.LayoutParams(-1, px(520), Gravity.BOTTOM));
 
         base = new FrameLayout(ctx);
         root.addView(base, new FrameLayout.LayoutParams(-1, -1));
@@ -578,9 +596,7 @@ public class HomeScreen extends FrameLayout {
         t.setFocusableInTouchMode(true); // TVs have no touch; this just lets focus land after adb or a reboot
         t.setClickable(true);
         // The pill is the tile's background, so it never changes the tile's size.
-        final GradientDrawable pill = new GradientDrawable();
-        pill.setColor(0x33FFFFFF);
-        pill.setCornerRadius(px(radius));
+        final GlassPill pill = new GlassPill(radius);
         pill.setAlpha(0);
         t.setBackground(pill);
         t.setOnFocusChangeListener((v, has) -> {
@@ -882,33 +898,71 @@ public class HomeScreen extends FrameLayout {
         }
     }
 
-    // Draws the blurred photo exactly behind itself, so it looks like frosted glass over the wallpaper.
+    // Liquid glass, drawn once per layout (nothing animates, so it costs nothing while idle):
+    // the blurred photo behind it, made brighter and more vivid like Apple's glass; a rim where the
+    // photo is magnified a little, like the curved edge of a lens; a soft sheen from the top; and an
+    // edge that catches light on the top left and bottom right.
     class GlassView extends FrameLayout {
         final float radius;
         final Paint photo = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        final Paint lens = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         final Paint tint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Paint sheen = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
         final RectF rect = new RectF();
-        final Matrix m = new Matrix();
+        final Path rim = new Path(), inner = new Path();
+        final Matrix m = new Matrix(), lm = new Matrix();
         final int[] loc = new int[2];
         Bitmap shaderFor;
+        int sizedW = -1, sizedH = -1;
 
         GlassView(Context c, int radius, int tintColor) {
             super(c);
             this.radius = px(radius);
             tint.setColor(tintColor);
+            ColorMatrix vivid = new ColorMatrix();
+            vivid.setSaturation(1.6f);
+            ColorMatrix lift = new ColorMatrix(new float[] {
+                    1.08f, 0, 0, 0, 14, 0, 1.08f, 0, 0, 14, 0, 0, 1.08f, 0, 14, 0, 0, 0, 1, 0});
+            vivid.postConcat(lift);
+            photo.setColorFilter(new ColorMatrixColorFilter(vivid));
+            lens.setColorFilter(new ColorMatrixColorFilter(vivid));
+            lens.setAlpha(235);
             edge.setStyle(Paint.Style.STROKE);
-            edge.setStrokeWidth(Math.max(1, px(1.5f)));
-            edge.setColor(radius > 0 ? 0x1FFFFFFF : 0);
+            edge.setStrokeWidth(Math.max(1, px(1.6f)));
+            glow.setStyle(Paint.Style.STROKE);
+            glow.setStrokeWidth(Math.max(2, px(5)));
             setWillNotDraw(false);
+        }
+
+        void size(int w, int h) {
+            sizedW = w;
+            sizedH = h;
+            sheen.setShader(new LinearGradient(0, 0, 0, h,
+                    new int[] {0x2EFFFFFF, 0x0AFFFFFF, 0x00FFFFFF, 0x14000000}, new float[] {0, 0.35f, 0.6f, 1}, Shader.TileMode.CLAMP));
+            edge.setShader(new LinearGradient(0, 0, w * 0.35f, h * 1.6f,
+                    new int[] {0xB3FFFFFF, 0x1AFFFFFF, 0x14FFFFFF, 0x80FFFFFF}, new float[] {0, 0.3f, 0.7f, 1}, Shader.TileMode.CLAMP));
+            glow.setShader(new LinearGradient(0, 0, 0, h,
+                    new int[] {0x26FFFFFF, 0x00FFFFFF, 0x00FFFFFF, 0x12FFFFFF}, new float[] {0, 0.25f, 0.8f, 1}, Shader.TileMode.CLAMP));
+            float band = Math.min(px(14), Math.min(w, h) / 6f);
+            rim.reset();
+            inner.reset();
+            rim.addRoundRect(new RectF(0, 0, w, h), radius, radius, Path.Direction.CW);
+            inner.addRoundRect(new RectF(band, band, w - band, h - band), Math.max(0, radius - band), Math.max(0, radius - band), Path.Direction.CW);
+            rim.op(inner, Path.Op.DIFFERENCE);
         }
 
         @Override
         protected void onDraw(Canvas c) {
-            rect.set(0, 0, getWidth(), getHeight());
+            int w = getWidth(), h = getHeight();
+            if (w == 0 || h == 0) return;
+            if (w != sizedW || h != sizedH) size(w, h);
+            rect.set(0, 0, w, h);
             if (blur != null) {
                 if (shaderFor != blur) {
                     photo.setShader(new BitmapShader(blur, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+                    lens.setShader(new BitmapShader(blur, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
                     shaderFor = blur;
                 }
                 // Same centre-crop as the wallpaper, shifted to this view's place on screen.
@@ -918,14 +972,59 @@ public class HomeScreen extends FrameLayout {
                 m.postTranslate((screenW - blur.getWidth() * k) / 2 - loc[0], (screenH - blur.getHeight() * k) / 2 - loc[1]);
                 photo.getShader().setLocalMatrix(m);
                 c.drawRoundRect(rect, radius, radius, photo);
+                // The rim: the same photo, magnified around the glass's centre.
+                lm.set(m);
+                lm.postScale(1.12f, 1.12f, w / 2f, h / 2f);
+                lens.getShader().setLocalMatrix(lm);
+                c.drawPath(rim, lens);
             }
             c.drawRoundRect(rect, radius, radius, tint);
-            if (radius > 0) {
-                float e = edge.getStrokeWidth() / 2;
-                rect.inset(e, e);
-                c.drawRoundRect(rect, radius - e, radius - e, edge);
-            }
+            c.drawRoundRect(rect, radius, radius, sheen);
+            float g = glow.getStrokeWidth() / 2;
+            rect.set(g, g, w - g, h - g);
+            c.drawRoundRect(rect, radius - g, radius - g, glow);
+            float e = edge.getStrokeWidth() / 2;
+            rect.set(e, e, w - e, h - e);
+            c.drawRoundRect(rect, radius - e, radius - e, edge);
         }
+    }
+
+    // The focus highlight: a small piece of clear glass, brighter than the dock, with a lit edge.
+    class GlassPill extends android.graphics.drawable.Drawable {
+        final float radius;
+        final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), edge = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final RectF rect = new RectF();
+        int alpha = 255, sizedH = -1;
+
+        GlassPill(int radius) {
+            this.radius = px(radius);
+            edge.setStyle(Paint.Style.STROKE);
+            edge.setStrokeWidth(Math.max(1, px(1.6f)));
+        }
+
+        @Override public void draw(Canvas c) {
+            if (alpha == 0) return;
+            android.graphics.Rect b = getBounds();
+            if (b.height() != sizedH) {
+                sizedH = b.height();
+                fill.setShader(new LinearGradient(0, 0, 0, sizedH,
+                        new int[] {0x52FFFFFF, 0x30FFFFFF, 0x26FFFFFF}, new float[] {0, 0.5f, 1}, Shader.TileMode.CLAMP));
+                edge.setShader(new LinearGradient(0, 0, b.width() * 0.3f, sizedH * 1.4f,
+                        new int[] {0xCCFFFFFF, 0x33FFFFFF, 0x99FFFFFF}, null, Shader.TileMode.CLAMP));
+            }
+            fill.setAlpha(alpha);
+            edge.setAlpha(alpha);
+            rect.set(b);
+            c.drawRoundRect(rect, radius, radius, fill);
+            float e = edge.getStrokeWidth() / 2;
+            rect.inset(e, e);
+            c.drawRoundRect(rect, radius - e, radius - e, edge);
+        }
+
+        @Override public void setAlpha(int a) { alpha = a; invalidateSelf(); }
+        @Override public int getAlpha() { return alpha; }
+        @Override public void setColorFilter(android.graphics.ColorFilter f) {}
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
     // ---- Helpers ----
