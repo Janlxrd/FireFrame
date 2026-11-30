@@ -187,6 +187,7 @@ public class HomeScreen extends FrameLayout {
 
     final BroadcastReceiver packagesChanged = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
+            if (i.getData() != null) Glyphs.cache.remove(i.getData().getSchemeSpecificPart()); // an update may bring a new icon
             appsChanged = true;
             if (hasWindowFocus() && layers.isEmpty()) buildDock();
         }
