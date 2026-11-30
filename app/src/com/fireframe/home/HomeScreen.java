@@ -125,7 +125,7 @@ public class HomeScreen extends FrameLayout {
     ImageView wallView;
     GlassView glass;
     LinearLayout dockRow;
-    TextView caption, clock, date, weather, playing;
+    TextView caption, clock, date, weather, weatherMore, playing;
 
     // "Now playing": the media session of whatever app is playing, if FireFrame's notification
     // listener is enabled (fireframe.sh install). Without it this stays hidden.
@@ -152,6 +152,8 @@ public class HomeScreen extends FrameLayout {
             String w = Weather.line(ctx);
             weather.setText(w);
             weather.setVisibility(w.isEmpty() ? GONE : VISIBLE);
+            weatherMore.setText(Weather.more(ctx));
+            weatherMore.setVisibility(w.isEmpty() ? GONE : VISIBLE);
             Weather.refresh(ctx, this);
             removeCallbacks(this);
             postDelayed(this, 60000 - System.currentTimeMillis() % 60000);
@@ -203,8 +205,8 @@ public class HomeScreen extends FrameLayout {
         wallView.setScaleType(ImageView.ScaleType.CENTER_CROP);
         root.addView(wallView, new FrameLayout.LayoutParams(-1, -1));
         View scrim = new View(ctx);
-        scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0x66000000, 0}));
-        root.addView(scrim, new FrameLayout.LayoutParams(-1, px(300)));
+        scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0x80000000, 0x40000000, 0}));
+        root.addView(scrim, new FrameLayout.LayoutParams(-1, px(480)));
 
         base = new FrameLayout(ctx);
         root.addView(base, new FrameLayout.LayoutParams(-1, -1));
@@ -217,24 +219,30 @@ public class HomeScreen extends FrameLayout {
         date = new TextView(ctx);
         style(date, 30, medium);
         date.setAlpha(0.85f);
-        date.setShadowLayer(px(12), 0, px(1), 0x60000000);
+        date.setShadowLayer(px(14), 0, px(1), 0x99000000);
         base.addView(date, at(142, 190, -2, -2));
 
         weather = new TextView(ctx);
-        style(weather, 24, medium);
-        weather.setAlpha(0.75f);
-        weather.setShadowLayer(px(10), 0, px(1), 0x60000000);
-        base.addView(weather, at(142, 240, -2, -2));
+        style(weather, 30, medium);
+        weather.setAlpha(0.9f);
+        weather.setShadowLayer(px(14), 0, px(1), 0x99000000);
+        base.addView(weather, at(142, 252, -2, -2));
+
+        weatherMore = new TextView(ctx);
+        style(weatherMore, 22, medium);
+        weatherMore.setAlpha(0.75f);
+        weatherMore.setShadowLayer(px(12), 0, px(1), 0x99000000);
+        base.addView(weatherMore, at(143, 296, -2, -2));
 
         playing = new TextView(ctx);
         style(playing, 24, medium);
-        playing.setAlpha(0.75f);
-        playing.setShadowLayer(px(10), 0, px(1), 0x60000000);
+        playing.setAlpha(0.85f);
+        playing.setShadowLayer(px(14), 0, px(1), 0x99000000);
         playing.setSingleLine(true);
         playing.setEllipsize(android.text.TextUtils.TruncateAt.END);
         playing.setMaxWidth(px(1100));
         playing.setVisibility(GONE);
-        base.addView(playing, at(142, 282, -2, -2));
+        base.addView(playing, at(142, 348, -2, -2));
 
         // Top right: wallpaper, all apps, settings.
         View first = addIcon("image", 1920 - 140 - 76 * 3 - 24 * 2, new View.OnClickListener() {

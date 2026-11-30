@@ -24,6 +24,10 @@ public class Weather {
         return prefs(c).getString("weather_line", "");
     }
 
+    static String more(Context c) {
+        return prefs(c).getString("weather_more", "");
+    }
+
     // Fetches in the background when the weather is stale. Runs done on the main thread after a change.
     static synchronized void refresh(final Context c, final Runnable done) {
         final SharedPreferences p = prefs(c);
@@ -48,13 +52,15 @@ public class Weather {
                         + "&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto&forecast_days=1"));
                 JSONObject cur = w.getJSONObject("current"), day = w.getJSONObject("daily");
                 String place = p.getString("loc_name", "");
-                String text = deg(cur.getDouble("temperature_2m")) + "  " + describe(cur.getInt("weather_code"))
-                        + (place.isEmpty() ? "" : " in " + place)
-                        + "     H " + deg(day.getJSONArray("temperature_2m_max").getDouble(0))
-                        + "  L " + deg(day.getJSONArray("temperature_2m_min").getDouble(0))
-                        + "     Sunrise " + time(c, day.getJSONArray("sunrise").getString(0))
-                        + "  ·  Sunset " + time(c, day.getJSONArray("sunset").getString(0));
-                p.edit().putString("weather_line", text).putLong("weather_at", System.currentTimeMillis()).apply();
+                String desc = describe(cur.getInt("weather_code"));
+                String text = deg(cur.getDouble("temperature_2m")) + (desc.isEmpty() ? "" : "  " + desc)
+                        + (place.isEmpty() ? "" : "  \u00B7  " + place);
+                String more = "H " + deg(day.getJSONArray("temperature_2m_max").getDouble(0))
+                        + "   L " + deg(day.getJSONArray("temperature_2m_min").getDouble(0))
+                        + "   \u00B7   Sunrise " + time(c, day.getJSONArray("sunrise").getString(0))
+                        + "   \u00B7   Sunset " + time(c, day.getJSONArray("sunset").getString(0));
+                p.edit().putString("weather_line", text).putString("weather_more", more)
+                        .putLong("weather_at", System.currentTimeMillis()).apply();
                 new Handler(Looper.getMainLooper()).post(done);
             } catch (Exception e) {
                 // Offline: keep the last line, try again in a few minutes.
@@ -66,7 +72,7 @@ public class Weather {
 
     // "Lat,lon[,name]" from fireframe.sh, or "auto" to go back to the IP lookup.
     static void setLocation(Context c, String v) {
-        SharedPreferences.Editor e = prefs(c).edit().putLong("weather_at", 0).putString("weather_line", "");
+        SharedPreferences.Editor e = prefs(c).edit().putLong("weather_at", 0).putString("weather_line", "").putString("weather_more", "");
         String[] a = v.split(",", 3);
         if (a.length >= 2) {
             e.putString("loc_lat", a[0].trim()).putString("loc_lon", a[1].trim())
