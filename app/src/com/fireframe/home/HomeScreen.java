@@ -247,7 +247,7 @@ public class HomeScreen extends FrameLayout {
         base.addView(weather, at(142, 252, -2, -2));
 
         weatherMore = new TextView(ctx);
-        style(weatherMore, 22, medium);
+        style(weatherMore, 24, medium);
         weatherMore.setAlpha(0.75f);
         weatherMore.setShadowLayer(px(12), 0, px(1), 0x99000000);
         base.addView(weatherMore, at(143, 296, -2, -2));
@@ -601,10 +601,25 @@ public class HomeScreen extends FrameLayout {
         t.setBackground(pill);
         t.setOnFocusChangeListener((v, has) -> {
             if (has && t.getParent() == dockRow) lastDock = dockRow.indexOfChild(t);
+            if (t.getParent() == dockRow) {
+                if (has) {
+                    moveSpot(t);
+                    t.postDelayed(() -> { if (t.hasFocus()) moveSpot(t); }, 260); // after the dock scrolls
+                } else {
+                    t.post(() -> { if (dockRow.findFocus() == null) glass.spotTo(-1); });
+                }
+            }
             ObjectAnimator.ofInt(pill, "alpha", pill.getAlpha(), has ? 255 : 0).setDuration(140).start();
             t.animate().scaleX(has ? lift : 1).scaleY(has ? lift : 1).setDuration(180).setInterpolator(ease).start();
         });
         return t;
+    }
+
+    final int[] spotLoc = new int[2], glassLoc = new int[2];
+    void moveSpot(View t) {
+        t.getLocationInWindow(spotLoc);
+        glass.getLocationInWindow(glassLoc);
+        glass.spotTo(spotLoc[0] - glassLoc[0] + t.getWidth() / 2f);
     }
 
     View addIcon(String asset, int x, View.OnClickListener click) {
@@ -914,8 +929,25 @@ public class HomeScreen extends FrameLayout {
         final Path rim = new Path(), inner = new Path();
         final Matrix m = new Matrix(), lm = new Matrix();
         final int[] loc = new int[2];
-        Bitmap shaderFor;
+        Bitmap shaderFor, lensFor;
         int sizedW = -1, sizedH = -1;
+        final Paint spotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        float spot = -1, spotDrawn = -2; // the light over the focused app, in this view's x
+        android.animation.ValueAnimator spotAnim;
+
+        // Slides the light to x, or fades it out with x < 0.
+        void spotTo(float x) {
+            if (spotAnim != null) spotAnim.cancel();
+            if (x < 0 || spot < 0) {
+                spot = x;
+                invalidate();
+                return;
+            }
+            spotAnim = android.animation.ValueAnimator.ofFloat(spot, x).setDuration(220);
+            spotAnim.setInterpolator(ease);
+            spotAnim.addUpdateListener(a -> { spot = (float) a.getAnimatedValue(); invalidate(); });
+            spotAnim.start();
+        }
 
         GlassView(Context c, int radius, int tintColor) {
             super(c);
@@ -928,7 +960,7 @@ public class HomeScreen extends FrameLayout {
             vivid.postConcat(lift);
             photo.setColorFilter(new ColorMatrixColorFilter(vivid));
             lens.setColorFilter(new ColorMatrixColorFilter(vivid));
-            lens.setAlpha(235);
+            lens.setAlpha(170);
             edge.setStyle(Paint.Style.STROKE);
             edge.setStrokeWidth(Math.max(1, px(1.6f)));
             glow.setStyle(Paint.Style.STROKE);
@@ -962,8 +994,13 @@ public class HomeScreen extends FrameLayout {
             if (blur != null) {
                 if (shaderFor != blur) {
                     photo.setShader(new BitmapShader(blur, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
-                    lens.setShader(new BitmapShader(blur, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
                     shaderFor = blur;
+                }
+                // The rim bends the sharp photo, so lines in the wallpaper visibly curve at the edge.
+                Bitmap sharp = cachedPhoto != null && blur == cachedBlur ? cachedPhoto : blur;
+                if (lensFor != sharp) {
+                    lens.setShader(new BitmapShader(sharp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+                    lensFor = sharp;
                 }
                 // Same centre-crop as the wallpaper, shifted to this view's place on screen.
                 float k = Math.max((float) screenW / blur.getWidth(), (float) screenH / blur.getHeight());
@@ -972,14 +1009,24 @@ public class HomeScreen extends FrameLayout {
                 m.postTranslate((screenW - blur.getWidth() * k) / 2 - loc[0], (screenH - blur.getHeight() * k) / 2 - loc[1]);
                 photo.getShader().setLocalMatrix(m);
                 c.drawRoundRect(rect, radius, radius, photo);
-                // The rim: the same photo, magnified around the glass's centre.
-                lm.set(m);
-                lm.postScale(1.12f, 1.12f, w / 2f, h / 2f);
+                // The rim: the photo, magnified around the glass's centre.
+                float ks = Math.max((float) screenW / lensFor.getWidth(), (float) screenH / lensFor.getHeight());
+                lm.setScale(ks, ks);
+                lm.postTranslate((screenW - lensFor.getWidth() * ks) / 2 - loc[0], (screenH - lensFor.getHeight() * ks) / 2 - loc[1]);
+                lm.postScale(1.2f, 1.35f, w / 2f, h / 2f);
                 lens.getShader().setLocalMatrix(lm);
                 c.drawPath(rim, lens);
             }
             c.drawRoundRect(rect, radius, radius, tint);
             c.drawRoundRect(rect, radius, radius, sheen);
+            if (spot >= 0) {
+                if (spot != spotDrawn) {
+                    spotPaint.setShader(new android.graphics.RadialGradient(spot, -h * 0.15f, h * 1.25f,
+                            new int[] {0x30FFFFFF, 0x10FFFFFF, 0}, new float[] {0, 0.45f, 1}, Shader.TileMode.CLAMP));
+                    spotDrawn = spot;
+                }
+                c.drawRoundRect(rect, radius, radius, spotPaint);
+            }
             float g = glow.getStrokeWidth() / 2;
             rect.set(g, g, w - g, h - g);
             c.drawRoundRect(rect, radius - g, radius - g, glow);
