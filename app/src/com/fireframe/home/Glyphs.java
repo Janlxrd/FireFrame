@@ -65,6 +65,11 @@ public class Glyphs {
             }
             boolean darkBackground = edge / n < t;
             for (int i = 0; i < out.length; i++) out[i] = ramp(darkBackground ? lum[i] - t : t - lum[i]) * alpha[i];
+            // The icon's own border and rounded corners aren't part of the mark.
+            for (int i = 0; i < out.length; i++) {
+                int x = i % N, y = i / N;
+                if (x < 12 || y < 12 || x >= N - 12 || y >= N - 12) out[i] = 0;
+            }
         } else {
             // A shape on transparency: a mark inside the shape if there's a clear one, else the shape.
             int dark = 0;
