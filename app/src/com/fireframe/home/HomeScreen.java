@@ -231,6 +231,7 @@ public class HomeScreen extends FrameLayout {
         root.addView(floor, new FrameLayout.LayoutParams(-1, px(520), Gravity.BOTTOM));
 
         base = new FrameLayout(ctx);
+        base.setClipChildren(false); // lets the focused dock name hang below the glass
         root.addView(base, new FrameLayout.LayoutParams(-1, -1));
 
         clock = new TextView(ctx);
