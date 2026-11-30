@@ -538,34 +538,47 @@ public class HomeScreen extends FrameLayout {
     // ---- Tiles ----
 
     View tile(final String p, String label, int w, int h, final boolean inDock) {
-        FrameLayout t = focusTile(32, 1.04f);
+        // Every app gets the same piece of glass with a white glyph on it: the bundled logo when
+        // there is one, else a glyph made from the app's own icon.
+        GlassChip chip = new GlassChip(30);
+        FrameLayout t = focusTile(32, 1.06f, chip);
         LinearLayout col = new LinearLayout(ctx);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setGravity(Gravity.CENTER);
+        FrameLayout glassTile = new FrameLayout(ctx);
+        glassTile.setBackground(chip);
         ImageView icon = new ImageView(ctx);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
         String logo = LOGOS.get(p);
+        int size = 64;
         if (logo != null) {
             icon.setImageBitmap(logo(logo));
-            icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            col.addView(icon, new LinearLayout.LayoutParams(px(150), px(78)));
+            size = 84;
         } else {
-            try { icon.setImageDrawable(pm.getApplicationIcon(p)); } catch (PackageManager.NameNotFoundException ignored) {}
-            ColorMatrix grey = new ColorMatrix();
-            grey.setSaturation(0);
-            icon.setColorFilter(new ColorMatrixColorFilter(grey));
-            icon.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            rounded(icon, 20);
-            col.addView(icon, new LinearLayout.LayoutParams(px(82), px(82)));
+            Bitmap g = null;
+            try { g = Glyphs.of(p, pm.getApplicationIcon(p)); } catch (Exception ignored) {}
+            if (g != null) icon.setImageBitmap(g);
+            else {
+                try { icon.setImageDrawable(pm.getApplicationIcon(p)); } catch (PackageManager.NameNotFoundException ignored) {}
+                ColorMatrix grey = new ColorMatrix();
+                grey.setSaturation(0);
+                icon.setColorFilter(new ColorMatrixColorFilter(grey));
+                rounded(icon, 16);
+            }
         }
+        glassTile.addView(icon, new FrameLayout.LayoutParams(px(size), px(size), Gravity.CENTER));
+        col.addView(glassTile, new LinearLayout.LayoutParams(px(124), px(124)));
         TextView name = new TextView(ctx);
-        style(name, 32, medium);
+        style(name, 28, medium);
+        name.setAlpha(0.8f);
+        chip.label = name;
         name.setSingleLine();
         name.setEllipsize(TextUtils.TruncateAt.END);
         name.setText(label);
         name.setGravity(Gravity.CENTER);
         name.setMaxWidth(px(w - 36));
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-2, -2);
-        nlp.topMargin = px(22);
+        nlp.topMargin = px(14);
         col.addView(name, nlp);
         t.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
@@ -591,6 +604,11 @@ public class HomeScreen extends FrameLayout {
 
     // A focusable tile: a soft glass pill fades in behind it and it lifts slightly when focused.
     FrameLayout focusTile(int radius, final float lift) {
+        return focusTile(radius, lift, null);
+    }
+
+    // With a chip, the chip lights up on focus instead of a pill appearing behind the whole tile.
+    FrameLayout focusTile(int radius, final float lift, final GlassChip chip) {
         final FrameLayout t = new FrameLayout(ctx);
         t.setFocusable(true);
         t.setFocusableInTouchMode(true); // TVs have no touch; this just lets focus land after adb or a reboot
@@ -598,7 +616,7 @@ public class HomeScreen extends FrameLayout {
         // The pill is the tile's background, so it never changes the tile's size.
         final GlassPill pill = new GlassPill(radius);
         pill.setAlpha(0);
-        t.setBackground(pill);
+        if (chip == null) t.setBackground(pill);
         t.setOnFocusChangeListener((v, has) -> {
             if (has && t.getParent() == dockRow) lastDock = dockRow.indexOfChild(t);
             if (t.getParent() == dockRow) {
@@ -609,7 +627,8 @@ public class HomeScreen extends FrameLayout {
                     t.post(() -> { if (dockRow.findFocus() == null) glass.spotTo(-1); });
                 }
             }
-            ObjectAnimator.ofInt(pill, "alpha", pill.getAlpha(), has ? 255 : 0).setDuration(140).start();
+            if (chip != null) chip.light(has);
+            else ObjectAnimator.ofInt(pill, "alpha", pill.getAlpha(), has ? 255 : 0).setDuration(140).start();
             t.animate().scaleX(has ? lift : 1).scaleY(has ? lift : 1).setDuration(180).setInterpolator(ease).start();
         });
         return t;
@@ -1034,6 +1053,59 @@ public class HomeScreen extends FrameLayout {
             rect.set(e, e, w - e, h - e);
             c.drawRoundRect(rect, radius - e, radius - e, edge);
         }
+    }
+
+    // An app's own piece of glass: faint at rest, bright with a lit edge when focused.
+    class GlassChip extends android.graphics.drawable.Drawable {
+        final float radius;
+        final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), edge = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final RectF rect = new RectF();
+        float lit, shaded = -1;
+        int sizedH = -1;
+        TextView label;
+        android.animation.ValueAnimator anim;
+
+        GlassChip(int radius) {
+            this.radius = px(radius);
+            edge.setStyle(Paint.Style.STROKE);
+            edge.setStrokeWidth(Math.max(1, px(1.6f)));
+        }
+
+        void light(boolean on) {
+            if (anim != null) anim.cancel();
+            anim = android.animation.ValueAnimator.ofFloat(lit, on ? 1 : 0).setDuration(160);
+            anim.addUpdateListener(a -> {
+                lit = (float) a.getAnimatedValue();
+                if (label != null) label.setAlpha(0.8f + 0.2f * lit);
+                invalidateSelf();
+            });
+            anim.start();
+        }
+
+        int mix(int a, int b) {
+            return Math.round(a + (b - a) * lit) << 24 | 0xFFFFFF;
+        }
+
+        @Override public void draw(Canvas c) {
+            android.graphics.Rect b = getBounds();
+            if (b.height() != sizedH || lit != shaded) {
+                sizedH = b.height();
+                shaded = lit;
+                fill.setShader(new LinearGradient(0, 0, 0, sizedH,
+                        new int[] {mix(0x26, 0x66), mix(0x14, 0x40), mix(0x0F, 0x33)}, new float[] {0, 0.5f, 1}, Shader.TileMode.CLAMP));
+                edge.setShader(new LinearGradient(0, 0, b.width() * 0.3f, sizedH * 1.4f,
+                        new int[] {mix(0x73, 0xE6), mix(0x14, 0x40), mix(0x40, 0xA6)}, null, Shader.TileMode.CLAMP));
+            }
+            rect.set(b);
+            c.drawRoundRect(rect, radius, radius, fill);
+            float e = edge.getStrokeWidth() / 2;
+            rect.inset(e, e);
+            c.drawRoundRect(rect, radius - e, radius - e, edge);
+        }
+
+        @Override public void setAlpha(int a) {}
+        @Override public void setColorFilter(android.graphics.ColorFilter f) {}
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
     // The focus highlight: a small piece of clear glass, brighter than the dock, with a lit edge.
