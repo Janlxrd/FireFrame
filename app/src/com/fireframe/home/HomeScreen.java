@@ -126,7 +126,7 @@ public class HomeScreen extends FrameLayout {
     PackageManager pm;
     int screenW, screenH;
     float s;
-    Typeface medium, semibold;
+    Typeface light, medium, semibold;
     FrameLayout root, base;
     ImageView wallView;
     GlassView glass;
@@ -204,6 +204,7 @@ public class HomeScreen extends FrameLayout {
         s = screenW / 1920f; // laid out at 1920x1080, scaled to the real screen
         medium = Typeface.createFromAsset(ctx.getAssets(), "fonts/Inter-Medium.ttf");
         semibold = Typeface.createFromAsset(ctx.getAssets(), "fonts/Inter-SemiBold.ttf");
+        light = Typeface.createFromAsset(ctx.getAssets(), "fonts/Inter-Light.otf");
 
         root = this;
         root.setBackgroundColor(0xFF000000);
@@ -230,27 +231,29 @@ public class HomeScreen extends FrameLayout {
         root.addView(base, new FrameLayout.LayoutParams(-1, -1));
 
         clock = new TextView(ctx);
-        style(clock, 120, medium);
-        clock.setShadowLayer(px(20), 0, px(2), 0x50000000);
-        base.addView(clock, at(136, 48, -2, -2));
+        // A large, light clock, tightly spaced, like tvOS.
+        style(clock, 140, light);
+        clock.setLetterSpacing(-0.03f);
+        clock.setShadowLayer(px(24), 0, px(2), 0x59000000);
+        base.addView(clock, at(132, 40, -2, -2));
 
         date = new TextView(ctx);
         style(date, 30, medium);
         date.setAlpha(0.85f);
         date.setShadowLayer(px(14), 0, px(1), 0x99000000);
-        base.addView(date, at(142, 190, -2, -2));
+        base.addView(date, at(142, 198, -2, -2));
 
         weather = new TextView(ctx);
         style(weather, 30, medium);
         weather.setAlpha(0.9f);
         weather.setShadowLayer(px(14), 0, px(1), 0x99000000);
-        base.addView(weather, at(142, 252, -2, -2));
+        base.addView(weather, at(142, 260, -2, -2));
 
         weatherMore = new TextView(ctx);
         style(weatherMore, 24, medium);
         weatherMore.setAlpha(0.75f);
         weatherMore.setShadowLayer(px(12), 0, px(1), 0x99000000);
-        base.addView(weatherMore, at(143, 296, -2, -2));
+        base.addView(weatherMore, at(143, 306, -2, -2));
 
         playing = new TextView(ctx);
         style(playing, 24, medium);
@@ -260,9 +263,11 @@ public class HomeScreen extends FrameLayout {
         playing.setEllipsize(android.text.TextUtils.TruncateAt.END);
         playing.setMaxWidth(px(1100));
         playing.setVisibility(GONE);
-        base.addView(playing, at(142, 348, -2, -2));
+        base.addView(playing, at(142, 358, -2, -2));
 
-        // Top right: wallpaper, all apps, settings.
+        // Top right: wallpaper, all apps, settings, on a capsule of glass.
+        GlassView capsule = new GlassView(ctx, 48, 0x1F000000);
+        base.addView(capsule, at(1920 - 140 - 76 * 3 - 24 * 2 - 14, 46, 76 * 3 + 24 * 2 + 28, 96));
         View first = addIcon("image", 1920 - 140 - 76 * 3 - 24 * 2, new View.OnClickListener() {
             @Override public void onClick(View v) { nextWallpaper(); }
         });
@@ -387,11 +392,6 @@ public class HomeScreen extends FrameLayout {
         String w = intent == null ? null : intent.getStringExtra("wallpaper");
         String from = intent == null ? null : intent.getStringExtra("from");
         // "./fireframe.sh location <tv-ip> lat,lon[,name]" (or "auto") sets where the weather is for.
-        if (intent != null && intent.hasExtra("dumpglyphs")) {
-            Glyphs.dumpDir = ctx.getExternalFilesDir(null);
-            Glyphs.cache.clear();
-            buildDock();
-        }
         String loc = intent == null ? null : intent.getStringExtra("location");
         if (loc != null) {
             Weather.setLocation(ctx, loc);
@@ -501,6 +501,8 @@ public class HomeScreen extends FrameLayout {
         dockVersion++;
     }
 
+    static final int DOCK_TILE = 210;
+
     void buildDock() {
         appsChanged = false;
         seenDockVersion = dockVersion;
@@ -509,12 +511,15 @@ public class HomeScreen extends FrameLayout {
         int keep = focused != null && focused.getParent() == dockRow ? dockRow.indexOfChild(focused) : 0;
         dock = dockApps(apps);
         dockRow.removeAllViews();
-        for (String p : dock) dockRow.addView(tile(p, apps.get(p), 288, 200, true), new LinearLayout.LayoutParams(px(288), px(200)));
+        for (String p : dock) dockRow.addView(tile(p, apps.get(p), DOCK_TILE, 200, true), new LinearLayout.LayoutParams(px(DOCK_TILE), px(200)));
         if (dock.isEmpty()) {
             View add = textTile("Add apps", 288, 200);
             add.setOnClickListener(this::openDrawer);
             dockRow.addView(add, new LinearLayout.LayoutParams(px(288), px(200)));
         }
+        // The glass hugs the apps, centred, like a Mac's dock; with lots of apps it fills the width and scrolls.
+        int w = Math.min(1720, (dock.isEmpty() ? 288 : dock.size() * DOCK_TILE) + 30);
+        glass.setLayoutParams(at((1920 - w) / 2, 690, w, 230));
         if (layers.isEmpty()) dockRow.getChildAt(Math.min(keep, dockRow.getChildCount() - 1)).requestFocus();
     }
 
@@ -577,6 +582,8 @@ public class HomeScreen extends FrameLayout {
         style(name, 28, medium);
         name.setAlpha(0.8f);
         chip.label = name;
+        chip.labelOnFocus = inDock; // tvOS shows only the focused app's name
+        if (inDock) name.setAlpha(0);
         name.setSingleLine();
         name.setEllipsize(TextUtils.TruncateAt.END);
         name.setText(label);
@@ -1068,6 +1075,7 @@ public class HomeScreen extends FrameLayout {
         float lit, shaded = -1;
         int sizedH = -1;
         TextView label;
+        boolean labelOnFocus;
         android.animation.ValueAnimator anim;
 
         GlassChip(int radius) {
@@ -1081,7 +1089,7 @@ public class HomeScreen extends FrameLayout {
             anim = android.animation.ValueAnimator.ofFloat(lit, on ? 1 : 0).setDuration(160);
             anim.addUpdateListener(a -> {
                 lit = (float) a.getAnimatedValue();
-                if (label != null) label.setAlpha(0.8f + 0.2f * lit);
+                if (label != null) label.setAlpha(labelOnFocus ? lit : 0.8f + 0.2f * lit);
                 invalidateSelf();
             });
             anim.start();

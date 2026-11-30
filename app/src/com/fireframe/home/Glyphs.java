@@ -18,7 +18,6 @@ public class Glyphs {
         Bitmap b = cache.get(key);
         if (b == null && icon != null) {
             try {
-                dumpName = key;
                 b = make(icon);
             } catch (Exception e) {
                 b = null;
@@ -28,22 +27,11 @@ public class Glyphs {
         return b;
     }
 
-    static java.io.File dumpDir; // DEBUG: set to write each icon and its glyph as PNGs
-    static String dumpName;
-
-    static void dump(Bitmap b, String suffix) {
-        if (dumpDir == null || b == null) return;
-        try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(dumpDir, dumpName + suffix + ".png"))) {
-            b.compress(Bitmap.CompressFormat.PNG, 100, o);
-        } catch (Exception ignored) {}
-    }
-
     static Bitmap make(Drawable icon) {
         Bitmap src = Bitmap.createBitmap(N, N, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(src);
         icon.setBounds(0, 0, N, N);
         icon.draw(c);
-        dump(src, ".src");
         int[] px = new int[N * N];
         src.getPixels(px, 0, N, 0, 0, N, N);
         src.recycle();
@@ -77,10 +65,20 @@ public class Glyphs {
             }
             boolean darkBackground = edge / n < t;
             for (int i = 0; i < out.length; i++) out[i] = ramp(darkBackground ? lum[i] - t : t - lum[i]) * alpha[i];
-            // The icon's own border and rounded corners aren't part of the mark.
+            // The icon's own border and rounded corners aren't part of the mark: drop the outer
+            // margin and anything within a few pixels of transparency.
+            boolean[] near = new boolean[N * N];
+            for (int i = 0; i < out.length; i++) {
+                if (alpha[i] >= 0.9f) continue;
+                int x0 = i % N, y0 = i / N;
+                for (int dy = -4; dy <= 4; dy++) for (int dx = -4; dx <= 4; dx++) {
+                    int x = x0 + dx, y = y0 + dy;
+                    if (x >= 0 && y >= 0 && x < N && y < N) near[y * N + x] = true;
+                }
+            }
             for (int i = 0; i < out.length; i++) {
                 int x = i % N, y = i / N;
-                if (x < 12 || y < 12 || x >= N - 12 || y >= N - 12) out[i] = 0;
+                if (near[i] || x < 12 || y < 12 || x >= N - 12 || y >= N - 12) out[i] = 0;
             }
         } else {
             // A shape on transparency: a mark inside the shape if there's a clear one, else the shape.
@@ -134,7 +132,6 @@ public class Glyphs {
         Bitmap all = Bitmap.createBitmap(px, N, N, Bitmap.Config.ARGB_8888);
         Bitmap cut = Bitmap.createBitmap(all, minX, minY, maxX - minX + 1, maxY - minY + 1);
         if (cut != all) all.recycle();
-        dump(cut, ".glyph");
         return cut;
     }
 
