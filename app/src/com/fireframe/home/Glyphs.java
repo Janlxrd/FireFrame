@@ -2,6 +2,7 @@ package com.fireframe.home;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 
 import java.util.HashMap;
@@ -13,6 +14,7 @@ import java.util.Map;
 public class Glyphs {
     static final int N = 128;
     static final Map<String, Bitmap> cache = new HashMap<>();
+    static final Map<String, Integer> colors = new HashMap<>();
 
     static Bitmap of(String key, Drawable icon) {
         Bitmap b = cache.get(key);
@@ -25,6 +27,46 @@ public class Glyphs {
             if (b != null) cache.put(key, b);
         }
         return b;
+    }
+
+    static void forget(String key) {
+        cache.remove(key);
+        colors.remove(key);
+    }
+
+    static int color(String key, Drawable icon) {
+        Integer known = colors.get(key);
+        if (known != null) return known;
+        int n = 32;
+        Bitmap b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
+        icon.setBounds(0, 0, n, n);
+        icon.draw(new Canvas(b));
+        int[] px = new int[n * n];
+        b.getPixels(px, 0, n, 0, 0, n, n);
+        b.recycle();
+        float[] weight = new float[12], hsv = new float[3];
+        float[][] sum = new float[12][3];
+        for (int p : px) {
+            if (p >>> 24 < 200) continue;
+            Color.colorToHSV(p, hsv);
+            float w = hsv[1] * hsv[2];
+            if (w < 0.2f) continue;
+            int h = (int) (hsv[0] / 30) % 12;
+            weight[h] += w;
+            sum[h][0] += w * Color.red(p);
+            sum[h][1] += w * Color.green(p);
+            sum[h][2] += w * Color.blue(p);
+        }
+        int best = 0;
+        for (int i = 1; i < 12; i++) if (weight[i] > weight[best]) best = i;
+        int color = 0;
+        if (weight[best] > n * n * 0.02f) {
+            float r = sum[best][0] / weight[best], g = sum[best][1] / weight[best], bl = sum[best][2] / weight[best];
+            float dim = Math.min(1, 125 / (0.299f * r + 0.587f * g + 0.114f * bl));
+            color = Color.rgb(Math.round(r * dim), Math.round(g * dim), Math.round(bl * dim));
+        }
+        colors.put(key, color);
+        return color;
     }
 
     static Bitmap make(Drawable icon) {

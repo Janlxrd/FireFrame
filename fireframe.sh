@@ -169,7 +169,7 @@ wallpaper)
   tv am start -W -n $PKG/.MainActivity --es from $TVTMP --es wallpaper custom >/dev/null 2>&1
   sleep 1 # -W doesn't wait when the app is already in front
   tv rm -f $TVTMP
-  echo "Wallpaper set. The picture button on FireFrame switches between it and the built-in ones."
+  echo "Wallpaper set. Settings > Wallpaper on FireFrame switches between it and the built-in ones."
   ;;
 
 undo)

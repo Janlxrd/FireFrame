@@ -21,10 +21,10 @@ The stock Fire TV home screen above was captured on the stick FireFrame was buil
 
 ## What you get
 
-- **A home screen that's just your apps.** A photo, a clock and a frosted glass dock with white app logos. The focused app lifts a little, like on Apple TV.
+- **A home screen that's just your apps.** A photo, a big clock with the date and weather, and one glass dock. The app you're on lifts and lights up in its own color.
 - **The Home button opens FireFrame,** not Amazon's screen. It also opens after a restart.
 - **An app drawer** with everything installed. Hold OK on any app to put it on the dock, move it or take it off.
-- **Wallpapers.** Four dark gradient wallpapers, five public domain NASA photos of Earth at night, or your own photo.
+- **Wallpapers.** Mountains at dusk, four dark gradients, five public domain NASA photos of Earth at night, or your own photo.
 - **A debloat script** that turns off Amazon's ads, screen tracking, telemetry, shopping, Alexa and Prime Video if you want. Every change is undoable.
 - **Updates itself** from this repo's releases. One OK on the remote, no computer needed.
 - **Small and fast.** A 2 MB app in plain Java with no libraries, made for a stick with 1 GB of RAM.
@@ -152,7 +152,7 @@ Two differences from Fire OS 7:
 - An app picked on the overlay in the 5 seconds after Home opens when those 5 seconds are up, since pressing Amazon's tiles needs the accessibility service.
 - Back on Amazon's home screen brings FireFrame back. Many TV remotes, which reach the stick over HDMI-CEC, keep Home for the TV and never pass it on, so Back is the way out of Amazon's home screen there.
 
-Amazon's launcher still runs in the background, using about 35 MB instead of 140 MB. To get to it, open Settings on FireFrame's top right and pick "Amazon home screen".
+Amazon's launcher still runs in the background, using about 35 MB instead of 140 MB. To get to it, open Settings at the end of the dock and pick "Amazon home screen".
 
 ## Your own wallpaper
 
@@ -160,11 +160,11 @@ Amazon's launcher still runs in the background, using about 35 MB instead of 140
 ./fireframe.sh wallpaper 192.168.1.50 ~/Pictures/beach.jpg
 ```
 
-The photo is resized to 1080p and becomes the wallpaper. The picture button on FireFrame cycles through it and the built-in ones.
+The photo is resized to 1080p and becomes the wallpaper. To switch between it and the built-in ones, open Settings at the end of the dock and pick Wallpaper.
 
 ## Updating
 
-FireFrame checks this repo for a new release once a day. When there is one, it tells you on the home screen, and **Update to FireFrame x.y.z** shows up in Settings at the top right. Pick it, then choose Install when the TV asks. Amazon's home screen shows for a couple of seconds while Android swaps the app, then FireFrame comes back on its own with your dock, wallpaper and Home button as they were.
+FireFrame checks this repo for a new release once a day. When there is one, it tells you on the home screen, and **Update to FireFrame x.y.z** shows up in Settings at the end of the dock. Pick it, then choose Install when the TV asks. Amazon's home screen shows for a couple of seconds while Android swaps the app, then FireFrame comes back on its own with your dock, wallpaper and Home button as they were.
 
 Fire OS asks for that one OK on every app install outside Amazon's Appstore, so updates can't be fully silent without root.
 
@@ -188,8 +188,8 @@ The list of what was turned off is saved on the TV as well as in this folder, so
 
 | Remote | Does |
 | --- | --- |
-| Left, Right | move along the dock |
-| Up | reach the wallpaper, apps and settings buttons |
+| Left, Right | move along the dock, to all apps and settings at the end |
+| Up | reach now playing, when something is playing. OK pauses and resumes it |
 | OK | open an app |
 | Hold OK, or press Menu (☰) | move an app, take it off the dock, or add one from the app drawer |
 | Back | close a menu or the app drawer |
